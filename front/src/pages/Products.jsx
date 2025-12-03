@@ -25,24 +25,50 @@ const Products = () => {
   const [produtos, setProdutos] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 🔄 CARREGAR PRODUTOS DA API
+  // 🔍 NORMALIZAR PRODUTO
+  function normalizeProduct(prod) {
+    return {
+      id: prod.id,
+      nome: prod.nome,
+      descricao: prod.descricao,
+      img: prod.img,
+      preco: Number(prod.preco),
+      preco_final: prod.preco_final,
+      promocao: prod.promocao ?? null,
+    };
+  }
+
+  // ✔ VALIDAR PRODUTO ANTES DE ENVIAR
+  function validateProduct(prod) {
+    const errors = [];
+
+    if (!prod.nome?.trim()) errors.push("O nome é obrigatório.");
+
+    if (!prod.descricao?.trim()) errors.push("A descrição é obrigatória.");
+
+    if (prod.preco === "" || prod.preco === null) {
+      errors.push("O preço é obrigatório.");
+    } else if (isNaN(prod.preco)) {
+      errors.push("O preço deve ser um número.");
+    } else if (Number(prod.preco) <= 0) {
+      errors.push("O preço deve ser maior que zero.");
+    }
+
+    if (!prod.img?.trim()) {
+      errors.push("A URL da imagem é obrigatória.");
+    } else if (!prod.img.startsWith("http")) {
+      errors.push("A URL da imagem deve ser válida.");
+    }
+
+    return errors;
+  }
+
+  // 🔄 CARREGAR PRODUTOS
   useEffect(() => {
     async function carregarProdutos() {
       try {
         const dados = await getProducts();
-
-        // Normalizar produtos (caso venham com promoção)
-        const normalizados = dados.map((prod) => ({
-          id: prod.id,
-          nome: prod.nome,
-          descricao: prod.descricao,
-          img: prod.img,
-          preco: prod.preco,
-          preco_final: prod.preco_final,
-          promocao: prod.promocao ?? null,
-        }));
-
-        setProdutos(normalizados);
+        setProdutos(dados.map(normalizeProduct));
       } catch (error) {
         console.error("Erro ao carregar produtos:", error);
         toast.error("Erro ao carregar produtos do servidor.");
@@ -56,20 +82,23 @@ const Products = () => {
 
   // ➕ ADICIONAR PRODUTO
   const handleAddProduct = async (novoProduto) => {
+    const errors = validateProduct(novoProduto);
+
+    if (errors.length > 0) {
+      errors.forEach((err) => toast.error(err));
+      return;
+    }
+
     try {
       const produtoCriado = await createProduct(novoProduto);
-      setProdutos([produtoCriado, ...produtos]);
+
+      setProdutos([normalizeProduct(produtoCriado), ...produtos]);
       toast.success("Produto criado com sucesso!");
     } catch (error) {
       console.error("Erro ao criar produto:", error);
       toast.error("Erro ao criar produto.");
     }
   };
-
-  // 🧹 FILTRAR PRODUTOS
-  const filteredProducts = produtos.filter((product) =>
-    product.nome.toLowerCase().includes(search.toLowerCase())
-  );
 
   // 🗑 REMOVER PRODUTO
   const handleDeleteProduct = async (id) => {
@@ -85,16 +114,23 @@ const Products = () => {
 
   // ✏ EDITAR PRODUTO
   const handleEditProduct = async (updatedProduct) => {
+    const errors = validateProduct(updatedProduct);
+
+    if (errors.length > 0) {
+      errors.forEach((err) => toast.error(err));
+      return;
+    }
+
     try {
       const produtoAtualizado = await updateProductAPI(
         updatedProduct.id,
         updatedProduct
       );
 
+      const normalizado = normalizeProduct(produtoAtualizado);
+
       setProdutos(
-        produtos.map((p) =>
-          p.id === updatedProduct.id ? produtoAtualizado : p
-        )
+        produtos.map((p) => (p.id === normalizado.id ? normalizado : p))
       );
 
       toast.success("Produto atualizado com sucesso!");
@@ -104,7 +140,12 @@ const Products = () => {
     }
   };
 
-  // ⏳ LOADING
+  // FILTRO
+  const filteredProducts = produtos.filter((product) =>
+    product.nome.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // LOADING
   if (loading) {
     return (
       <div className="flex justify-center items-center w-full h-screen">

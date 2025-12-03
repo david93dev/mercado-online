@@ -10,6 +10,7 @@ import api from "@/api/api";
 export default function UserDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const avatarFallback = "https://i.pravatar.cc/100?img=12";
 
   // Usuário autenticado (apenas para verificar se é o próprio)
   const usuarioLogado = JSON.parse(localStorage.getItem("usuario") || "null");
@@ -78,7 +79,7 @@ export default function UserDetails() {
       <Card className="max-w-xl mx-auto p-6 mt-8 bg-white shadow">
         <div className="flex flex-col items-center">
           <img
-            src={user.foto_url || "https://i.pravatar.cc/150?img=50"}
+            src={user.foto_url || avatarFallback}
             className="w-32 h-32 rounded-full border mb-4"
             alt="Foto"
           />
